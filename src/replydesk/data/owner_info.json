@@ -1,0 +1,37 @@
+{
+  "_label": "DEMO SHOP -- made up for testing, not a real business",
+  "shop_name": "Lagos Bloom Bakery (DEMO)",
+  "hours": {
+    "monday": "8am - 6pm",
+    "tuesday": "8am - 6pm",
+    "wednesday": "8am - 6pm",
+    "thursday": "8am - 6pm",
+    "friday": "8am - 8pm",
+    "saturday": "9am - 8pm",
+    "sunday": "closed"
+  },
+  "prices": {
+    "classic cupcake": "NGN 1,500 each",
+    "custom birthday cake (1kg)": "NGN 18,000",
+    "custom birthday cake (2kg)": "NGN 32,000",
+    "cookie box (12 pieces)": "NGN 6,000"
+  },
+  "faqs": [
+    {
+      "question": "Do you deliver?",
+      "answer": "Yes, we deliver within Lagos for a flat NGN 2,000 fee. Orders placed before 2pm go out same day."
+    },
+    {
+      "question": "How far in advance do I need to order a custom cake?",
+      "answer": "At least 48 hours' notice for custom cakes. Rush orders (24 hours) are sometimes possible for an extra NGN 5,000 -- ask us."
+    },
+    {
+      "question": "Do you take walk-ins?",
+      "answer": "Yes, walk-ins are welcome during opening hours for anything already in the display case."
+    },
+    {
+      "question": "Can I pay on delivery?",
+      "answer": "We require a 50% deposit before baking starts, and the balance is due on delivery or pickup."
+    }
+  ]
+}
