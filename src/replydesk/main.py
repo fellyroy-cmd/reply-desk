@@ -6,9 +6,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 
 from . import config
-from .matcher import draft_reply
 from .models import EnquiryRequest, EnquiryResponse, HealthResponse
 from .owner_info import OwnerInfoError, load_owner_info
+from .reply_service import get_draft_reply
 
 app = FastAPI(
     title="Reply Desk",
@@ -46,7 +46,7 @@ def enquiry(req: EnquiryRequest) -> EnquiryResponse:
         # honesty rule Repurposer App uses for a missing API key.
         raise HTTPException(status_code=503, detail=f"Owner info unavailable: {OWNER_INFO_ERROR}")
 
-    draft = draft_reply(req.enquiry, OWNER_INFO)
+    draft, mode = get_draft_reply(req.enquiry, OWNER_INFO)
 
     return EnquiryResponse(
         enquiry=req.enquiry,
@@ -54,5 +54,5 @@ def enquiry(req: EnquiryRequest) -> EnquiryResponse:
         reply=draft.reply,
         matched_field=draft.matched_field,
         shop_name=OWNER_INFO["shop_name"],
-        mode="demo",
+        mode=mode,
     )

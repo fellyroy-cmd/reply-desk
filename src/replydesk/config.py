@@ -17,6 +17,18 @@ OWNER_INFO_PATH = Path(
 if not OWNER_INFO_PATH.is_absolute():
     OWNER_INFO_PATH = REPO_ROOT / OWNER_INFO_PATH
 
-# Week 2 will read this to decide whether to call the real Claude API or stay
-# in demo mode. Unset tonight -- nothing in this version calls it.
+# Read fresh at call time in claude_matcher.py (os.environ.get, not this
+# constant) -- a module-level constant like this one is captured once at
+# import time, so a test that does monkeypatch.setenv("ANTHROPIC_API_KEY", ...)
+# would never see it reflected here. Kept as a convenience default for
+# anything that just wants to know "is a key configured" without caring about
+# freshness (e.g. the dispatcher's demo/Claude choice at startup).
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+
+# Model id is swappable via env, never hardcoded elsewhere in the app --
+# same convention Repurposer App uses.
+MODEL = os.environ.get("MODEL", "claude-sonnet-5-5")
+
+# A reply to one customer enquiry is short. Generous headroom for newer
+# models that spend part of the budget on a thinking block before the answer.
+MAX_TOKENS = 1024

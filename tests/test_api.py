@@ -49,3 +49,36 @@ def test_enquiry_rejects_empty_string():
 def test_enquiry_rejects_missing_field(client):
     response = client.post("/enquiry", json={})
     assert response.status_code == 422
+
+
+def test_enquiry_reports_claude_mode_when_key_configured(client, monkeypatch):
+    """CI has no ANTHROPIC_API_KEY, so this test supplies one plus a mocked
+    SDK client -- it proves the HTTP layer reports mode: "claude" (not a
+    hardcoded "demo") once a key is set, without making a real API call."""
+    import json
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key-for-test")
+
+    class FakeTextBlock:
+        type = "text"
+        text = json.dumps({"matched": True, "reply": "Claude's answer via the API."})
+
+    class FakeMessage:
+        content = [FakeTextBlock()]
+
+    class FakeAnthropicClient:
+        def __init__(self, api_key):
+            self.messages = self
+
+        def create(self, **kwargs):
+            return FakeMessage()
+
+    monkeypatch.setattr("replydesk.claude_matcher.anthropic.Anthropic", FakeAnthropicClient)
+
+    response = client.post("/enquiry", json={"enquiry": "What are your hours?"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["mode"] == "claude"
+    assert body["matched"] is True
+    assert body["reply"] == "Claude's answer via the API."

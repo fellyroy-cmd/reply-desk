@@ -5,9 +5,13 @@ same answer again. Reply Desk drafts a reply to a customer enquiry using **only 
 owner's own information** (hours, prices, FAQs). If the answer isn't in there, it says so instead
 of guessing — the owner approves every reply before it goes out.
 
-**Status: Week 1 of 6 — repo is up, demo mode works.** No real AI call yet (that's Week 2). Tonight's
-version matches an enquiry against a made-up shop's info using plain keyword rules, so the whole
-thing runs with zero setup and no API key.
+**Status: Week 2 of 6, in progress — real Claude replies are wired in.** Set `ANTHROPIC_API_KEY` in
+`.env` and Reply Desk calls the real Claude API, constrained by a system prompt to use only the
+owner's hours/prices/FAQs and to say "I don't know, flag for the owner" instead of guessing. Leave
+the key unset (or if the Claude call fails for any reason) and it falls back to the demo-mode
+keyword matcher — so the app always works, key or no key. The real-key path is tested with a mocked
+Claude client only so far; a live smoke test (`scripts/claude_smoke_test.py`) still needs to run
+once a real key is added.
 
 ## What it does right now
 
@@ -26,13 +30,20 @@ thing runs with zero setup and no API key.
   ```
   `matched: false` means the enquiry isn't covered by the owner's info — `reply` explains that and
   flags it, instead of inventing an answer. That's the one rule this whole product exists for.
+  `mode` is `"claude"` when the real API answered, `"demo"` when the keyword matcher did.
 
-**Demo mode:** the owner's info loads from `src/replydesk/data/owner_info.json` — a made-up shop
-("Lagos Bloom Bakery (DEMO)"), clearly labelled as fake at the top of the file. No real customer or
-business data lives in this repo. Matching is simple keyword rules tonight (hours/open/close →
-hours, price/cost/how much → prices, word-overlap scoring → FAQs) — Week 2 swaps this for a real
-Claude call that reads the same owner-info file, behind the exact same function signature, so
-nothing calling it needs to change.
+**Demo mode (no key needed):** the owner's info loads from `src/replydesk/data/owner_info.json` —
+a made-up shop ("Lagos Bloom Bakery (DEMO)"), clearly labelled as fake at the top of the file. No
+real customer or business data lives in this repo. Matching is simple keyword rules (hours/open/
+close → hours, price/cost/how much → prices, word-overlap scoring → FAQs).
+
+**Claude mode (needs `ANTHROPIC_API_KEY`):** `src/replydesk/claude_matcher.py` sends the owner's
+info and the enquiry to Claude with a system prompt that says, in effect, "answer using ONLY this
+information, and say so honestly if it isn't covered." Claude replies as JSON
+(`{"matched": bool, "reply": "..."}`), which gets parsed into the same `DraftReply` shape the demo
+matcher returns — so nothing else in the app needed to change. `src/replydesk/reply_service.py` is
+the one place that decides which path runs: Claude when a key is set and the call succeeds, demo
+otherwise (including as a safety fallback if a configured Claude call fails).
 
 ## Running it
 
@@ -55,8 +66,8 @@ curl -X POST http://127.0.0.1:8000/enquiry \
   -d '{"enquiry": "Do you sell wedding dresses?"}'
 ```
 
-No `.env` needed to run tonight's version — `.env.example` has the key Week 2 will need
-(`ANTHROPIC_API_KEY`), unused until then.
+No `.env` needed to run demo mode. Copy `.env.example` to `.env` and add a real
+`ANTHROPIC_API_KEY` to switch on the real Claude path.
 
 ## Testing
 
@@ -65,17 +76,22 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-14 tests, all passing: matcher tests prove each enquiry type (hours, specific price, full price
-list, two different FAQs) matches correctly, and — the one that matters most — that an
-unanswerable enquiry comes back flagged, never guessed. API tests prove the same thing through the
-real HTTP layer, not just the matcher in isolation.
+41 tests, all passing: demo-matcher tests prove each enquiry type (hours, specific price, full
+price list, two different FAQs) matches correctly, and — the one that matters most — that an
+unanswerable enquiry comes back flagged, never guessed. The Claude-path tests mock the Anthropic
+SDK client (no real network calls, no key needed, so CI stays green with zero setup) and cover a
+15-enquiry corpus (10 answerable, 5 unanswerable) proving our prompt-building/JSON-parsing/
+fallback code is correct *given* a certain Claude reply. They do **not** prove the real Claude API
+actually refuses outside knowledge — only a real key can prove that. Once `ANTHROPIC_API_KEY` is
+set, run `python scripts/claude_smoke_test.py` to replay the same 15 enquiries against the live
+API and see real pass/fail for each one.
 
 ## Roadmap
 
 | Week | Done when |
 |---|---|
 | 21–27 Dec | **Repo is up. Owner's info loads from a file, enquiry returns a drafted reply in demo mode. Tests pass. ✅** |
-| 28 Dec–3 Jan | Real Claude replies that use only the owner's info, plus "I don't know, ask the owner". 15 test enquiries, 5 unanswerable |
+| 28 Dec–3 Jan | Real Claude replies that use only the owner's info, plus "I don't know, ask the owner". 15 test enquiries, 5 unanswerable 🔄 *(real Claude path + mocked tests done; live-key smoke test still pending the key)* |
 | 4–10 Jan | The page: paste an enquiry, edit the draft, approve, copy |
 | 11–17 Jan | Enquiry list and follow-up reminders |
 | 18–24 Jan | Live online with an access code and a spending limit. One real business owner tries it |
