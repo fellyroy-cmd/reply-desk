@@ -16,6 +16,23 @@ def test_index_serves_html(client):
     assert "Reply" in response.text
 
 
+def test_index_serves_the_paste_edit_approve_copy_page(client):
+    """Week 3's milestone: the real page, not the Week 1/2 placeholder --
+    checks the actual elements a person needs are present (an enquiry box,
+    a way to trigger a draft, an editable draft box, approve and copy
+    actions), not just that some HTML came back."""
+    response = client.get("/")
+    body = response.text
+
+    assert 'id="enquiry-input"' in body
+    assert 'id="draft-btn"' in body
+    assert 'id="draft-output"' in body
+    assert 'id="approve-btn"' in body
+    assert 'id="copy-btn"' in body
+    # The page must call the real /enquiry endpoint, not a stub.
+    assert "/enquiry" in body
+
+
 def test_enquiry_matched_case(client):
     response = client.post("/enquiry", json={"enquiry": "What are your hours?"})
     assert response.status_code == 200
