@@ -8,3 +8,5 @@ venv/
 .coverage
 dist/
 build/
+*.db
+data/enquiries.db

@@ -82,6 +82,12 @@
     const approveStatus = document.getElementById("approve-status");
     const meta = document.getElementById("meta");
 
+    // Holds the non-editable parts of the last draft (everything except the
+    // reply text itself, which the owner can edit in #draft-output) so
+    // Approve can send them along without re-asking the server to redo the
+    // match. Cleared/refilled on every new "Draft reply" click.
+    let lastDraft = null;
+
     draftBtn.addEventListener("click", async () => {
       const enquiry = enquiryInput.value.trim();
       if (!enquiry) {
@@ -106,6 +112,7 @@
         const data = await response.json();
 
         draftOutput.value = data.reply;
+        lastDraft = data;
         if (data.matched) {
           matchStatus.textContent = "Matched to the owner's info — review before sending.";
           matchStatus.className = "status ok";
@@ -127,12 +134,48 @@
       }
     });
 
-    approveBtn.addEventListener("click", () => {
-      // There's no database yet (that's Week 4's enquiry list) -- "approve"
-      // just marks the draft as owner-reviewed on this page, so copy/send is
-      // a deliberate action, never an unreviewed auto-reply.
-      approveStatus.textContent = "Approved. Copy it across to the customer.";
-      approveStatus.className = "status ok";
+    approveBtn.addEventListener("click", async () => {
+      // Week 4's first increment: Approve now actually persists the
+      // reviewed enquiry (via /enquiry/approve), using whatever text is
+      // currently in the draft box -- including any edits the owner made --
+      // rather than just flipping a message on the page with nothing behind
+      // it.
+      if (!lastDraft) {
+        approveStatus.textContent = "Draft a reply first.";
+        approveStatus.className = "status flag";
+        return;
+      }
+
+      approveBtn.disabled = true;
+      approveBtn.textContent = "Approving...";
+
+      try {
+        const response = await fetch("/enquiry/approve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            enquiry: lastDraft.enquiry,
+            reply: draftOutput.value,
+            matched: lastDraft.matched,
+            matched_field: lastDraft.matched_field,
+            mode: lastDraft.mode,
+            shop_name: lastDraft.shop_name,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`Server returned ${response.status}`);
+        }
+
+        approveStatus.textContent = "Approved and saved. Copy it across to the customer.";
+        approveStatus.className = "status ok";
+      } catch (err) {
+        approveStatus.textContent = "Couldn't save the approval: " + err.message;
+        approveStatus.className = "status flag";
+      } finally {
+        approveBtn.disabled = false;
+        approveBtn.textContent = "Approve";
+      }
     });
 
     copyBtn.addEventListener("click", async () => {

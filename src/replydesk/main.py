@@ -1,12 +1,21 @@
-"""FastAPI app. Endpoints: /, /health, /enquiry."""
+"""FastAPI app. Endpoints: /, /health, /enquiry, /enquiry/approve, /enquiries."""
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 
-from . import config
-from .models import EnquiryRequest, EnquiryResponse, HealthResponse
+from . import config, storage
+from .models import (
+    ApprovedEnquiry,
+    ApproveRequest,
+    ApproveResponse,
+    EnquiryListResponse,
+    EnquiryRequest,
+    EnquiryResponse,
+    HealthResponse,
+)
 from .owner_info import OwnerInfoError, load_owner_info
 from .reply_service import get_draft_reply
 
@@ -55,4 +64,63 @@ def enquiry(req: EnquiryRequest) -> EnquiryResponse:
         matched_field=draft.matched_field,
         shop_name=OWNER_INFO["shop_name"],
         mode=mode,
+    )
+
+
+@app.post("/enquiry/approve", response_model=ApproveResponse)
+def approve_enquiry(req: ApproveRequest) -> ApproveResponse:
+    """Persists a reviewed enquiry. This is the actual seam between "Claude
+    (or the demo matcher) drafted this" and "a human reviewed it and it's
+    going to a customer" -- up to tonight, Approve only flipped a message on
+    the page with no storage behind it. The request carries the owner's
+    final reply text (possibly edited from the original draft); this
+    endpoint trusts that text and does not re-run the matcher on it."""
+    approved_at = datetime.now(timezone.utc).isoformat()
+
+    stored = storage.save_approved_enquiry(
+        enquiry=req.enquiry,
+        reply=req.reply,
+        matched=req.matched,
+        matched_field=req.matched_field,
+        mode=req.mode,
+        shop_name=req.shop_name,
+        approved_at=approved_at,
+    )
+
+    return ApproveResponse(
+        status="approved",
+        enquiry=ApprovedEnquiry(
+            id=stored.id,
+            enquiry=stored.enquiry,
+            reply=stored.reply,
+            matched=stored.matched,
+            matched_field=stored.matched_field,
+            mode=stored.mode,
+            shop_name=stored.shop_name,
+            approved_at=stored.approved_at,
+        ),
+    )
+
+
+@app.get("/enquiries", response_model=EnquiryListResponse)
+def list_enquiries() -> EnquiryListResponse:
+    """The first slice of Week 4's "enquiry list" -- every approved
+    enquiry, most recent first. Follow-up reminders (which of these need a
+    human to check back in on) are not computed here yet; that's the rest
+    of Week 4."""
+    stored = storage.list_approved_enquiries()
+    return EnquiryListResponse(
+        enquiries=[
+            ApprovedEnquiry(
+                id=row.id,
+                enquiry=row.enquiry,
+                reply=row.reply,
+                matched=row.matched,
+                matched_field=row.matched_field,
+                mode=row.mode,
+                shop_name=row.shop_name,
+                approved_at=row.approved_at,
+            )
+            for row in stored
+        ]
     )

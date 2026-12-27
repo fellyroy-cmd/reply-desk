@@ -68,6 +68,110 @@ def test_enquiry_rejects_missing_field(client):
     assert response.status_code == 422
 
 
+def test_approve_persists_the_owners_edited_reply(client, isolated_db):
+    """Week 4's first increment: Approve must store the FINAL reply text --
+    which may differ from whatever the matcher originally drafted, since
+    the page lets the owner edit the draft box before approving -- not
+    re-run the matcher on it."""
+    response = client.post(
+        "/enquiry/approve",
+        json={
+            "enquiry": "What are your hours?",
+            "reply": "We're open Mon-Sat 9-6 (edited by the owner).",
+            "matched": True,
+            "matched_field": "hours",
+            "mode": "demo",
+            "shop_name": "Lagos Bloom Bakery (DEMO)",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "approved"
+    assert body["enquiry"]["reply"] == "We're open Mon-Sat 9-6 (edited by the owner)."
+    assert body["enquiry"]["id"] is not None
+    assert "approved_at" in body["enquiry"]
+
+
+def test_approve_rejects_missing_reply(client, isolated_db):
+    response = client.post(
+        "/enquiry/approve",
+        json={
+            "enquiry": "What are your hours?",
+            "matched": True,
+            "mode": "demo",
+            "shop_name": "Shop",
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_enquiries_list_is_empty_before_any_approval(client, isolated_db):
+    response = client.get("/enquiries")
+    assert response.status_code == 200
+    assert response.json() == {"enquiries": []}
+
+
+def test_enquiries_list_shows_approved_enquiries_most_recent_first(client, isolated_db):
+    client.post(
+        "/enquiry/approve",
+        json={
+            "enquiry": "First enquiry",
+            "reply": "First reply",
+            "matched": True,
+            "matched_field": "hours",
+            "mode": "demo",
+            "shop_name": "Shop",
+        },
+    )
+    client.post(
+        "/enquiry/approve",
+        json={
+            "enquiry": "Second enquiry",
+            "reply": "Second reply",
+            "matched": False,
+            "matched_field": None,
+            "mode": "demo",
+            "shop_name": "Shop",
+        },
+    )
+
+    response = client.get("/enquiries")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["enquiries"]) == 2
+    assert body["enquiries"][0]["enquiry"] == "Second enquiry"
+    assert body["enquiries"][1]["enquiry"] == "First enquiry"
+
+
+def test_full_flow_draft_then_approve_then_appears_in_list(client, isolated_db):
+    """The realistic path: draft a reply via /enquiry, approve the (in this
+    case unedited) draft via /enquiry/approve, then see it in /enquiries --
+    proves the three endpoints actually fit together, not just each one in
+    isolation."""
+    draft_response = client.post("/enquiry", json={"enquiry": "What are your hours?"})
+    draft = draft_response.json()
+
+    approve_response = client.post(
+        "/enquiry/approve",
+        json={
+            "enquiry": draft["enquiry"],
+            "reply": draft["reply"],
+            "matched": draft["matched"],
+            "matched_field": draft["matched_field"],
+            "mode": draft["mode"],
+            "shop_name": draft["shop_name"],
+        },
+    )
+    assert approve_response.status_code == 200
+
+    list_response = client.get("/enquiries")
+    enquiries = list_response.json()["enquiries"]
+    assert len(enquiries) == 1
+    assert enquiries[0]["enquiry"] == "What are your hours?"
+    assert enquiries[0]["reply"] == draft["reply"]
+
+
 def test_enquiry_reports_claude_mode_when_key_configured(client, monkeypatch):
     """CI has no ANTHROPIC_API_KEY, so this test supplies one plus a mocked
     SDK client -- it proves the HTTP layer reports mode: "claude" (not a
