@@ -5,25 +5,28 @@ same answer again. Reply Desk drafts a reply to a customer enquiry using **only 
 owner's own information** (hours, prices, FAQs). If the answer isn't in there, it says so instead
 of guessing — the owner approves every reply before it goes out.
 
-**Status: Week 4 of 6, first increment in progress — Approve now actually saves.** `GET /` still
-serves the Week 3 page (paste a customer enquiry, get a drafted reply, edit it, approve it, copy
-it), but "Approve" now calls a real endpoint that persists the reviewed enquiry — with whatever
-text the owner left in the draft box, edits included — to a local SQLite database instead of just
-flipping a message on the page. A new `GET /enquiries` lists everything approved so far, most
-recent first: the first slice of the enquiry list. Follow-up reminders (the rest of Week 4) aren't
-built yet. Set `ANTHROPIC_API_KEY` in `.env` and Reply Desk calls the real Claude API, constrained
+**Status: Week 4 of 6, in progress — Approve saves, and the page now shows the list.** `GET /`
+serves the real page: paste a customer enquiry, get a drafted reply, edit it, approve it (which
+persists the reviewed enquiry — with whatever text the owner left in the draft box, edits included
+— to a local SQLite database), copy it. Below the form, an **approved enquiries list** loads
+automatically and refreshes itself right after every approval (or on demand with the "Refresh
+list" button), with unanswerable-and-approved enquiries visually marked so they're easy to spot.
+Follow-up reminders (filtering that list down to just the ones needing a human reply) are the next
+increment. Set `ANTHROPIC_API_KEY` in `.env` and Reply Desk calls the real Claude API, constrained
 by a system prompt to use only the owner's hours/prices/FAQs and to say "I don't know, flag for the
 owner" instead of guessing. Leave the key unset (or if the Claude call fails for any reason) and it
 falls back to the demo-mode keyword matcher — so the app always works, key or no key. The real-key
 path is tested with a mocked Claude client only so far; a live smoke test
-(`scripts/claude_smoke_test.py`) still needs to run once a real key is added.
+(`scripts/claude_smoke_test.py`) still needs to run once a real key is added — **the key hasn't
+landed in `.env` yet**, so this is still unverified against the live API.
 
 ## What it does right now
 
 - `GET /health` — confirms the service is up.
 - `GET /` — the real page: an enquiry box, a "Draft reply" button, an editable draft box, "Approve"
-  and "Copy to clipboard" buttons. "Approve" now persists the reviewed enquiry (see `POST
-  /enquiry/approve` below) instead of only updating the page.
+  and "Copy to clipboard" buttons, and (new) an approved-enquiries list below the form that loads
+  on page open, after every approval, and on a manual "Refresh list" click. "Approve" persists the
+  reviewed enquiry (see `POST /enquiry/approve` below) instead of only updating the page.
 - `POST /enquiry/approve` — takes the enquiry, the FINAL reply text (post-edit), and the draft's
   metadata (`matched`, `matched_field`, `mode`, `shop_name`), and saves it to
   `data/enquiries.db` (SQLite, gitignored, created automatically). Never re-runs the matcher —
@@ -90,7 +93,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-51 tests, all passing: demo-matcher tests prove each enquiry type (hours, specific price, full
+52 tests, all passing: demo-matcher tests prove each enquiry type (hours, specific price, full
 price list, two different FAQs) matches correctly, and — the one that matters most — that an
 unanswerable enquiry comes back flagged, never guessed. The Claude-path tests mock the Anthropic
 SDK client (no real network calls, no key needed, so CI stays green with zero setup) and cover a
@@ -99,11 +102,12 @@ fallback code is correct *given* a certain Claude reply. They do **not** prove t
 actually refuses outside knowledge — only a real key can prove that. Once `ANTHROPIC_API_KEY` is
 set, run `python scripts/claude_smoke_test.py` to replay the same 15 enquiries against the live
 API and see real pass/fail for each one. The real page is checked (enquiry box, draft box,
-approve/copy buttons, the real `/enquiry` endpoint). New tonight: `tests/test_storage.py` checks
-the database functions directly (save, list, most-recent-first order, an unmatched enquiry with a
-null `matched_field`), and `tests/test_api.py` adds the `/enquiry/approve` and `/enquiries`
-endpoints plus a full draft-then-approve-then-list test. Every storage test runs against a
-throwaway `tmp_path` database (`isolated_db` fixture in `tests/conftest.py`), never the real one.
+approve/copy buttons, the real `/enquiry` endpoint, and now the approved-enquiries list container +
+refresh button + the real `/enquiries` endpoint). `tests/test_storage.py` checks the database
+functions directly (save, list, most-recent-first order, an unmatched enquiry with a null
+`matched_field`), and `tests/test_api.py` covers the `/enquiry/approve` and `/enquiries` endpoints
+plus a full draft-then-approve-then-list test. Every storage test runs against a throwaway
+`tmp_path` database (`isolated_db` fixture in `tests/conftest.py`), never the real one.
 
 ## Roadmap
 
@@ -112,7 +116,7 @@ throwaway `tmp_path` database (`isolated_db` fixture in `tests/conftest.py`), ne
 | 21–27 Dec | **Repo is up. Owner's info loads from a file, enquiry returns a drafted reply in demo mode. Tests pass. ✅** |
 | 28 Dec–3 Jan | Real Claude replies that use only the owner's info, plus "I don't know, ask the owner". 15 test enquiries, 5 unanswerable 🔄 *(real Claude path + mocked tests done; live-key smoke test still pending the key)* |
 | 4–10 Jan | **The page: paste an enquiry, edit the draft, approve, copy. ✅** |
-| 11–17 Jan | Enquiry list and follow-up reminders 🔄 *(first increment: Approve persists to SQLite, `GET /enquiries` lists them — follow-up reminders still to come)* |
+| 11–17 Jan | Enquiry list and follow-up reminders 🔄 *(Approve persists to SQLite, `GET /enquiries` lists them, and the page now shows that list live — follow-up filtering/reminders still to come)* |
 | 18–24 Jan | Live online with an access code and a spending limit. One real business owner tries it |
 | 25–31 Jan | Fixes from that owner, README, demo video, launch |
 

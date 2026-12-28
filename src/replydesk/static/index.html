@@ -49,6 +49,21 @@
     .status.ok { color: #4ade80; }
     .status.flag { color: #FF1564; }
     #draft-section { display: none; }
+    hr { border: none; border-top: 1px solid #333; margin: 40px 0 20px; }
+    #enquiry-list { margin-top: 10px; }
+    .enquiry-card {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-left: 3px solid #FF1564;
+      border-radius: 6px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .enquiry-card.unmatched { border-left-color: #999; }
+    .enquiry-card .q { font-weight: bold; margin: 0 0 6px; }
+    .enquiry-card .a { color: #ccc; margin: 0 0 8px; white-space: pre-wrap; }
+    .enquiry-card .row-meta { color: #777; font-size: 12px; }
+    #list-empty { color: #777; font-size: 14px; }
   </style>
 </head>
 <body>
@@ -70,6 +85,12 @@
     <div id="approve-status" class="status"></div>
     <div id="meta" class="meta"></div>
   </div>
+
+  <hr />
+
+  <label>Approved enquiries</label>
+  <button id="refresh-list-btn" type="button" class="secondary">Refresh list</button>
+  <div id="enquiry-list"></div>
 
   <script>
     const enquiryInput = document.getElementById("enquiry-input");
@@ -169,6 +190,7 @@
 
         approveStatus.textContent = "Approved and saved. Copy it across to the customer.";
         approveStatus.className = "status ok";
+        loadEnquiries();
       } catch (err) {
         approveStatus.textContent = "Couldn't save the approval: " + err.message;
         approveStatus.className = "status flag";
@@ -177,6 +199,67 @@
         approveBtn.textContent = "Approve";
       }
     });
+
+    const refreshListBtn = document.getElementById("refresh-list-btn");
+    const enquiryList = document.getElementById("enquiry-list");
+
+    // Builds one card per approved enquiry. Pulled out as its own function
+    // (not inlined in the fetch handler) so loadEnquiries stays readable --
+    // one line per concern: fetch, then render each row.
+    function renderEnquiryCard(row) {
+      const card = document.createElement("div");
+      card.className = "enquiry-card" + (row.matched ? "" : " unmatched");
+
+      const q = document.createElement("p");
+      q.className = "q";
+      q.textContent = row.enquiry;
+
+      const a = document.createElement("p");
+      a.className = "a";
+      a.textContent = row.reply;
+
+      const rowMeta = document.createElement("div");
+      rowMeta.className = "row-meta";
+      const matchLabel = row.matched ? `matched: ${row.matched_field}` : "flagged -- needs a human answer";
+      rowMeta.textContent = `${row.shop_name} · ${matchLabel} · mode: ${row.mode} · approved ${row.approved_at}`;
+
+      card.appendChild(q);
+      card.appendChild(a);
+      card.appendChild(rowMeta);
+      return card;
+    }
+
+    async function loadEnquiries() {
+      enquiryList.textContent = "Loading...";
+      try {
+        const response = await fetch("/enquiries");
+        if (!response.ok) {
+          throw new Error(`Server returned ${response.status}`);
+        }
+        const data = await response.json();
+
+        enquiryList.textContent = "";
+        if (data.enquiries.length === 0) {
+          const empty = document.createElement("p");
+          empty.id = "list-empty";
+          empty.textContent = "No approved enquiries yet.";
+          enquiryList.appendChild(empty);
+          return;
+        }
+        for (const row of data.enquiries) {
+          enquiryList.appendChild(renderEnquiryCard(row));
+        }
+      } catch (err) {
+        enquiryList.textContent = "Couldn't load the list: " + err.message;
+      }
+    }
+
+    refreshListBtn.addEventListener("click", loadEnquiries);
+
+    // Loads the list once on page open, and again right after a successful
+    // approve, so a newly approved enquiry shows up without the owner
+    // having to remember to click Refresh themselves.
+    loadEnquiries();
 
     copyBtn.addEventListener("click", async () => {
       try {

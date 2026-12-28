@@ -33,6 +33,19 @@ def test_index_serves_the_paste_edit_approve_copy_page(client):
     assert "/enquiry" in body
 
 
+def test_index_serves_the_enquiry_list_section(client):
+    """Week 4's second increment: the page now has somewhere to show the
+    approved enquiries, not just a form that drafts and approves one at a
+    time -- checks the list container, the refresh control, and that the
+    page actually calls the real /enquiries endpoint (not a stub)."""
+    response = client.get("/")
+    body = response.text
+
+    assert 'id="enquiry-list"' in body
+    assert 'id="refresh-list-btn"' in body
+    assert "/enquiries" in body
+
+
 def test_enquiry_matched_case(client):
     response = client.post("/enquiry", json={"enquiry": "What are your hours?"})
     assert response.status_code == 200
