@@ -221,7 +221,10 @@
       const rowMeta = document.createElement("div");
       rowMeta.className = "row-meta";
       const matchLabel = row.matched ? `matched: ${row.matched_field}` : "flagged -- needs a human answer";
-      rowMeta.textContent = `${row.shop_name} · ${matchLabel} · mode: ${row.mode} · approved ${row.approved_at}`;
+      // approved_at arrives as a raw ISO timestamp (e.g. "2026-12-28T20:04:08.055565+00:00") --
+      // toLocaleString() turns that into something a human reads at a glance.
+      const approvedAt = new Date(row.approved_at).toLocaleString();
+      rowMeta.textContent = `${row.shop_name} · ${matchLabel} · mode: ${row.mode} · approved ${approvedAt}`;
 
       card.appendChild(q);
       card.appendChild(a);
