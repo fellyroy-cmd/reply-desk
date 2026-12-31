@@ -46,6 +46,19 @@ def test_index_serves_the_enquiry_list_section(client):
     assert "/enquiries" in body
 
 
+def test_index_serves_the_followup_toggle(client):
+    """Follow-up reminders' first visible piece: a toggle that re-fetches
+    the list filtered to unmatched-only, plus a count badge -- checks the
+    toggle button, the count element, and that the page actually calls the
+    real `?unmatched_only=true` query param (not a stub)."""
+    response = client.get("/")
+    body = response.text
+
+    assert 'id="followup-toggle-btn"' in body
+    assert 'id="followup-count"' in body
+    assert "unmatched_only=true" in body
+
+
 def test_enquiry_matched_case(client):
     response = client.post("/enquiry", json={"enquiry": "What are your hours?"})
     assert response.status_code == 200
@@ -155,6 +168,42 @@ def test_enquiries_list_shows_approved_enquiries_most_recent_first(client, isola
     assert len(body["enquiries"]) == 2
     assert body["enquiries"][0]["enquiry"] == "Second enquiry"
     assert body["enquiries"][1]["enquiry"] == "First enquiry"
+
+
+def test_enquiries_list_unmatched_only_filter(client, isolated_db):
+    """Follow-up reminders: `/enquiries?unmatched_only=true` must return
+    only the enquiries that were approved while flagged as "I don't know,
+    ask the owner" -- these are exactly the ones a human still needs to
+    answer for real."""
+    client.post(
+        "/enquiry/approve",
+        json={
+            "enquiry": "What are your hours?",
+            "reply": "We're open Mon-Sat, 9am-6pm.",
+            "matched": True,
+            "matched_field": "hours",
+            "mode": "demo",
+            "shop_name": "Shop",
+        },
+    )
+    client.post(
+        "/enquiry/approve",
+        json={
+            "enquiry": "Do you sell wedding dresses?",
+            "reply": "I couldn't find this in Shop's info. Flagging this one for the owner.",
+            "matched": False,
+            "matched_field": None,
+            "mode": "demo",
+            "shop_name": "Shop",
+        },
+    )
+
+    response = client.get("/enquiries?unmatched_only=true")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["enquiries"]) == 1
+    assert body["enquiries"][0]["enquiry"] == "Do you sell wedding dresses?"
+    assert body["enquiries"][0]["matched"] is False
 
 
 def test_full_flow_draft_then_approve_then_appears_in_list(client, isolated_db):

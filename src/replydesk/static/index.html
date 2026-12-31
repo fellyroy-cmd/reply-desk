@@ -90,6 +90,8 @@
 
   <label>Approved enquiries</label>
   <button id="refresh-list-btn" type="button" class="secondary">Refresh list</button>
+  <button id="followup-toggle-btn" type="button" class="secondary">Show only needs follow-up</button>
+  <span id="followup-count" class="meta"></span>
   <div id="enquiry-list"></div>
 
   <script>
@@ -201,7 +203,18 @@
     });
 
     const refreshListBtn = document.getElementById("refresh-list-btn");
+    const followupToggleBtn = document.getElementById("followup-toggle-btn");
+    const followupCount = document.getElementById("followup-count");
     const enquiryList = document.getElementById("enquiry-list");
+
+    // Follow-up reminders: an approved enquiry with matched=false means
+    // Reply Desk never had a real answer for it -- it still got sent (the
+    // owner approved the honest "I don't know" flag), but a human needs to
+    // actually follow up with that customer. This toggle asks the server
+    // for just those rows instead of filtering client-side, so the backend
+    // filter (list_approved_enquiries(unmatched_only=True)) is the thing
+    // actually proven by tests, not dead code sitting unused behind the UI.
+    let showUnmatchedOnly = false;
 
     // Builds one card per approved enquiry. Pulled out as its own function
     // (not inlined in the fetch handler) so loadEnquiries stays readable --
@@ -235,17 +248,28 @@
     async function loadEnquiries() {
       enquiryList.textContent = "Loading...";
       try {
-        const response = await fetch("/enquiries");
+        const url = showUnmatchedOnly ? "/enquiries?unmatched_only=true" : "/enquiries";
+        const response = await fetch(url);
         if (!response.ok) {
           throw new Error(`Server returned ${response.status}`);
         }
         const data = await response.json();
 
+        // The badge always reports how many still need a follow-up,
+        // whether or not the toggle is currently filtering the list to
+        // just those rows.
+        const unmatchedCount = showUnmatchedOnly
+          ? data.enquiries.length
+          : data.enquiries.filter((row) => !row.matched).length;
+        followupCount.textContent = `${unmatchedCount} need${unmatchedCount === 1 ? "s" : ""} follow-up`;
+
         enquiryList.textContent = "";
         if (data.enquiries.length === 0) {
           const empty = document.createElement("p");
           empty.id = "list-empty";
-          empty.textContent = "No approved enquiries yet.";
+          empty.textContent = showUnmatchedOnly
+            ? "Nothing needs a follow-up right now."
+            : "No approved enquiries yet.";
           enquiryList.appendChild(empty);
           return;
         }
@@ -258,6 +282,14 @@
     }
 
     refreshListBtn.addEventListener("click", loadEnquiries);
+
+    followupToggleBtn.addEventListener("click", () => {
+      showUnmatchedOnly = !showUnmatchedOnly;
+      followupToggleBtn.textContent = showUnmatchedOnly
+        ? "Show all enquiries"
+        : "Show only needs follow-up";
+      loadEnquiries();
+    });
 
     // Loads the list once on page open, and again right after a successful
     // approve, so a newly approved enquiry shows up without the owner

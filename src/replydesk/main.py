@@ -103,12 +103,12 @@ def approve_enquiry(req: ApproveRequest) -> ApproveResponse:
 
 
 @app.get("/enquiries", response_model=EnquiryListResponse)
-def list_enquiries() -> EnquiryListResponse:
-    """The first slice of Week 4's "enquiry list" -- every approved
-    enquiry, most recent first. Follow-up reminders (which of these need a
-    human to check back in on) are not computed here yet; that's the rest
-    of Week 4."""
-    stored = storage.list_approved_enquiries()
+def list_enquiries(unmatched_only: bool = False) -> EnquiryListResponse:
+    """Every approved enquiry, most recent first. `?unmatched_only=true` is
+    the follow-up reminders filter: it returns only the enquiries that got
+    approved while flagged as "I don't know, ask the owner" -- these are
+    the ones a human still needs to actually answer."""
+    stored = storage.list_approved_enquiries(unmatched_only=unmatched_only)
     return EnquiryListResponse(
         enquiries=[
             ApprovedEnquiry(

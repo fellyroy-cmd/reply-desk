@@ -10,8 +10,10 @@ for no benefit. "Approve" becomes the one place a reviewed enquiry actually
 gets written down, which matches the brief's "the owner approves every
 reply" rule with real storage behind it instead of a page-only flag.
 
-Follow-up reminders (the second half of Week 4) are NOT built tonight --
-this only lays the table an enquiry list and reminders will both read from.
+Follow-up reminders build on the same table: an approved enquiry that was
+never actually matched to the owner's info (matched=False) is exactly the
+one that still needs a human to answer the customer for real.
+`list_approved_enquiries(unmatched_only=True)` is that filter.
 """
 
 from __future__ import annotations
@@ -111,19 +113,24 @@ def save_approved_enquiry(
     )
 
 
-def list_approved_enquiries() -> list[StoredEnquiry]:
-    """Returns every approved enquiry, most recently approved first -- the
-    first slice of Week 4's "enquiry list". Follow-up reminders (which of
-    these need a human to check back in) are not computed here yet."""
+def list_approved_enquiries(unmatched_only: bool = False) -> list[StoredEnquiry]:
+    """Returns approved enquiries, most recently approved first.
+
+    `unmatched_only=True` is the first real slice of "follow-up reminders":
+    an enquiry that got approved with `matched=False` means Reply Desk had
+    no real answer in the owner's info, flagged that honestly, and the
+    owner approved sending the flag anyway -- that enquiry still needs a
+    human to actually follow up with the customer. Matched enquiries never
+    need this; the owner's info already answered them."""
     conn = _connect()
     try:
-        rows = conn.execute(
-            """
+        query = """
             SELECT id, enquiry, reply, matched, matched_field, mode, shop_name, approved_at
             FROM enquiries
+            {where}
             ORDER BY id DESC
-            """
-        ).fetchall()
+        """.format(where="WHERE matched = 0" if unmatched_only else "")
+        rows = conn.execute(query).fetchall()
     finally:
         conn.close()
 
