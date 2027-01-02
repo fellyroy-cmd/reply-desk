@@ -63,6 +63,12 @@
     .enquiry-card .q { font-weight: bold; margin: 0 0 6px; }
     .enquiry-card .a { color: #ccc; margin: 0 0 8px; white-space: pre-wrap; }
     .enquiry-card .row-meta { color: #777; font-size: 12px; }
+    .enquiry-card .followup-label {
+      color: #FF1564;
+      font-size: 12px;
+      font-weight: bold;
+      margin: 0 0 8px;
+    }
     #list-empty { color: #777; font-size: 14px; }
   </style>
 </head>
@@ -240,6 +246,18 @@
       rowMeta.textContent = `${row.shop_name} · ${matchLabel} · mode: ${row.mode} · approved ${approvedAt}`;
 
       card.appendChild(q);
+
+      // The grey left border on unmatched cards is easy to miss when
+      // scanning a long list. This label names the problem in words, right
+      // above the reply, so the owner can't scroll past a row that still
+      // needs them to actually answer the customer.
+      if (!row.matched) {
+        const label = document.createElement("p");
+        label.className = "followup-label";
+        label.textContent = "⚠ NEEDS FOLLOW-UP";
+        card.appendChild(label);
+      }
+
       card.appendChild(a);
       card.appendChild(rowMeta);
       return card;

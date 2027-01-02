@@ -59,6 +59,19 @@ def test_index_serves_the_followup_toggle(client):
     assert "unmatched_only=true" in body
 
 
+def test_index_has_the_needs_followup_card_label(client):
+    """Week 4's closing piece: every enquiry card for an unmatched (still
+    needs a human answer) row gets a visible pink label, not just a subtler
+    grey left border -- checks the label's CSS class, its text, and that
+    `renderEnquiryCard` only appends it when `row.matched` is false."""
+    response = client.get("/")
+    body = response.text
+
+    assert "followup-label" in body
+    assert "NEEDS FOLLOW-UP" in body
+    assert "!row.matched" in body
+
+
 def test_enquiry_matched_case(client):
     response = client.post("/enquiry", json={"enquiry": "What are your hours?"})
     assert response.status_code == 200

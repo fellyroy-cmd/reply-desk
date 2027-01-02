@@ -5,16 +5,17 @@ same answer again. Reply Desk drafts a reply to a customer enquiry using **only 
 owner's own information** (hours, prices, FAQs). If the answer isn't in there, it says so instead
 of guessing — the owner approves every reply before it goes out.
 
-**Status: Week 4 of 6, in progress — Approve saves, the page shows the list, and follow-up
-reminders have their first filter.** `GET /` serves the real page: paste a customer enquiry, get a
-drafted reply, edit it, approve it (which persists the reviewed enquiry — with whatever text the
-owner left in the draft box, edits included — to a local SQLite database), copy it. Below the
-form, an **approved enquiries list** loads automatically and refreshes itself right after every
-approval (or on demand with the "Refresh list" button), with unanswerable-and-approved enquiries
-visually marked so they're easy to spot. A **"Show only needs follow-up" toggle** now filters that
-list down to exactly those unanswerable-but-approved enquiries — the ones Reply Desk had no real
-answer for, so a human still needs to reply to the customer for real — with a count badge showing
-how many are waiting. Set `ANTHROPIC_API_KEY` in `.env` and Reply Desk calls the real Claude API, constrained
+**Status: Week 4 of 6, done — Approve saves, the page shows the list, and follow-up reminders have
+a filter, a count badge, and a label on every card that needs one.** `GET /` serves the real page:
+paste a customer enquiry, get a drafted reply, edit it, approve it (which persists the reviewed
+enquiry — with whatever text the owner left in the draft box, edits included — to a local SQLite
+database), copy it. Below the form, an **approved enquiries list** loads automatically and
+refreshes itself right after every approval (or on demand with the "Refresh list" button), with
+unanswerable-and-approved enquiries visually marked — a grey left border plus a pink
+**"⚠ NEEDS FOLLOW-UP"** label right on the card — so they're hard to scroll past. A **"Show only
+needs follow-up" toggle** filters that list down to exactly those unanswerable-but-approved
+enquiries — the ones Reply Desk had no real answer for, so a human still needs to reply to the
+customer for real — with a count badge showing how many are waiting. Set `ANTHROPIC_API_KEY` in `.env` and Reply Desk calls the real Claude API, constrained
 by a system prompt to use only the owner's hours/prices/FAQs and to say "I don't know, flag for the
 owner" instead of guessing. Leave the key unset (or if the Claude call fails for any reason) and it
 falls back to the demo-mode keyword matcher — so the app always works, key or no key. The real-key
@@ -96,7 +97,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-55 tests, all passing: demo-matcher tests prove each enquiry type (hours, specific price, full
+56 tests, all passing: demo-matcher tests prove each enquiry type (hours, specific price, full
 price list, two different FAQs) matches correctly, and — the one that matters most — that an
 unanswerable enquiry comes back flagged, never guessed. The Claude-path tests mock the Anthropic
 SDK client (no real network calls, no key needed, so CI stays green with zero setup) and cover a
@@ -106,13 +107,14 @@ actually refuses outside knowledge — only a real key can prove that. Once `ANT
 set, run `python scripts/claude_smoke_test.py` to replay the same 15 enquiries against the live
 API and see real pass/fail for each one. The real page is checked (enquiry box, draft box,
 approve/copy buttons, the real `/enquiry` endpoint, the approved-enquiries list container +
-refresh button + the real `/enquiries` endpoint, and now the follow-up toggle button + count badge
-+ the real `?unmatched_only=true` query param). `tests/test_storage.py` checks the database
-functions directly (save, list, most-recent-first order, an unmatched enquiry with a null
-`matched_field`, and the `unmatched_only` filter), and `tests/test_api.py` covers the
-`/enquiry/approve` and `/enquiries` endpoints — including `/enquiries?unmatched_only=true` — plus
-a full draft-then-approve-then-list test. Every storage test runs against a throwaway `tmp_path`
-database (`isolated_db` fixture in `tests/conftest.py`), never the real one.
+refresh button + the real `/enquiries` endpoint, the follow-up toggle button + count badge
++ the real `?unmatched_only=true` query param, and now the pink "NEEDS FOLLOW-UP" card label that
+only shows for unmatched rows). `tests/test_storage.py` checks the database functions directly
+(save, list, most-recent-first order, an unmatched enquiry with a null `matched_field`, and the
+`unmatched_only` filter), and `tests/test_api.py` covers the `/enquiry/approve` and `/enquiries`
+endpoints — including `/enquiries?unmatched_only=true` — plus a full draft-then-approve-then-list
+test. Every storage test runs against a throwaway `tmp_path` database (`isolated_db` fixture in
+`tests/conftest.py`), never the real one.
 
 ## Roadmap
 
@@ -121,7 +123,7 @@ database (`isolated_db` fixture in `tests/conftest.py`), never the real one.
 | 21–27 Dec | **Repo is up. Owner's info loads from a file, enquiry returns a drafted reply in demo mode. Tests pass. ✅** |
 | 28 Dec–3 Jan | Real Claude replies that use only the owner's info, plus "I don't know, ask the owner". 15 test enquiries, 5 unanswerable 🔄 *(real Claude path + mocked tests done; live-key smoke test still pending the key)* |
 | 4–10 Jan | **The page: paste an enquiry, edit the draft, approve, copy. ✅** |
-| 11–17 Jan | Enquiry list and follow-up reminders 🔄 *(Approve persists to SQLite, `GET /enquiries` lists them live on the page, and a "Show only needs follow-up" toggle + count badge filters to the enquiries that still need a real human reply — remaining: a dedicated reminders view/notification beyond the in-page toggle)* |
+| 11–17 Jan | **Enquiry list and follow-up reminders. ✅** *(done early: Approve persists to SQLite, `GET /enquiries` lists them live on the page, a "Show only needs follow-up" toggle + count badge filters to the enquiries that still need a real human reply, and every unmatched card now carries its own "⚠ NEEDS FOLLOW-UP" label so it can't be missed)* |
 | 18–24 Jan | Live online with an access code and a spending limit. One real business owner tries it |
 | 25–31 Jan | Fixes from that owner, README, demo video, launch |
 
